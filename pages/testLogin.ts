@@ -1,5 +1,5 @@
-import { LoginPage } from "./loginPage";
 import { DashboardPage } from "./dashboardPage";
+import { LoginPage } from "./loginPage";
 
 async function testLogin() {
   const loginPage = new LoginPage();
