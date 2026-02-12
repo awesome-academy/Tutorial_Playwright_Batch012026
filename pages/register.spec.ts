@@ -1,70 +1,61 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test('register on playwrightvn material page', async ({ page }) => {
   const url = 'https://material.playwrightvn.com/01-xpath-register-page.html';
   await page.goto(url);
 
-  // Robust locators using XPath relative to label text
-  const username = page.locator(
-    `xpath=//label[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'username')]/following::input[1]`
-  );
-  const email = page.locator(
-    `xpath=//label[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'email')]/following::input[1]`
-  );
+  // Fill form fields using locator or getByLabel
+  const username = page.getByLabel(/username/i);
+  const email = page.getByLabel(/email/i);
 
   await username.fill('playwright_user_01');
   await email.fill('playwright_user_01@example.com');
 
-  // Gender: try to check a radio (pick first available radio)
-  const radios = page.locator('xpath=//input[@type="radio"]');
-  if (await radios.count() > 0) {
-    await radios.first().check();
-    expect(await radios.first().isChecked()).toBeTruthy();
+  // Gender: check the first radio button
+  const radioButtons = page.locator('input[type="radio"]');
+  if (await radioButtons.count() > 0) {
+    await radioButtons.first().check();
+    await expect(radioButtons.first()).toBeChecked();
   }
 
   // Hobbies: check the first two checkboxes (if present)
-  const checkboxes = page.locator('xpath=//input[@type="checkbox"]');
+  const checkboxes = page.locator('input[type="checkbox"]');
   if (await checkboxes.count() > 0) {
-    const first = checkboxes.nth(0);
-    await first.check();
-    expect(await first.isChecked()).toBeTruthy();
+    await checkboxes.nth(0).check();
+    await expect(checkboxes.nth(0)).toBeChecked();
+
     if (await checkboxes.count() > 1) {
-      const second = checkboxes.nth(1);
-      await second.check();
-      expect(await second.isChecked()).toBeTruthy();
+      await checkboxes.nth(1).check();
+      await expect(checkboxes.nth(1)).toBeChecked();
     }
   }
 
-  // Interested / selects: try to select an option by index (if select exists)
+  // Interested: select an option in the first select
   const selects = page.locator('select');
   if (await selects.count() > 0) {
-    await selects.first().selectOption({ index: 1 }).catch(() => {});
+    await selects.first().selectOption({ index: 1 });
   }
 
-  // Country: try to pick a country select (by name/id or second select)
-  const countrySelect = page.locator(
-    `xpath=//select[contains(translate(@name, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'country') or contains(translate(@id, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'country')]`
-  ).first();
+  // Country: select the country dropdown
+  const countrySelect = page.locator('select').nth(1);
   if (await countrySelect.count() > 0) {
-    await countrySelect.selectOption({ index: 1 }).catch(() => {});
-  } else if (await selects.count() > 1) {
-    await selects.nth(1).selectOption({ index: 1 }).catch(() => {});
+    await countrySelect.selectOption({ index: 1 });
   }
 
-  // Date of Birth: attempt to fill date input or a text input for DOB
-  const dob = page.locator('xpath=//input[@type="date" or contains(translate(@name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"), "dob") or contains(translate(@id, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"), "dob")]').first();
-  if (await dob.count() > 0) {
-    await dob.fill('1990-01-01').catch(() => {});
-  } else {
-    const dobText = page.locator('xpath=//input[contains(translate(@placeholder, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"), "date") or contains(translate(@placeholder, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"), "dob")]').first();
-    if (await dobText.count() > 0) await dobText.fill('1990-01-01').catch(() => {});
+  // Date of Birth: fill date input
+  const dateInput = page.locator('input[type="date"]').first();
+  if (await dateInput.count() > 0) {
+    await dateInput.fill('1990-01-01');
   }
 
-  // Click Register (button text could be 'Register' or 'Đăng ký')
-  const submit = page.locator('xpath=//button[contains(normalize-space(.), "Register") or contains(normalize-space(.), "Đăng ký") or @type="submit"]').first();
-  await submit.click();
+  // Click Register button using getByRole
+  const registerButton = page.getByRole('button', { name: /register|đăng ký/i });
+  await registerButton.click();
 
-  // Verify: new user appears in the table list
-  const userCell = page.locator('xpath=//table//td[normalize-space()="playwright_user_01"]');
+  // Wait for page to update after form submission
+  await page.waitForLoadState('networkidle');
+
+  // Verify: new user appears in the table list (exact match for username cell)
+  const userCell = page.getByText('playwright_user_01', { exact: true });
   await expect(userCell).toBeVisible({ timeout: 5000 });
 });
